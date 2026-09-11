@@ -1,0 +1,48 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum MovieStatus {
+  WATCHLIST
+  WATCHING
+  DONE
+}
+
+enum CategoryRating {
+  JELEK
+  B_AJA
+  BAGUS
+  PEAK
+}
+
+model Owner {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  email        String?  @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Movie {
+  id             String         @id @default(cuid())
+  title          String
+  year           Int?
+  posterUrl      String?
+  description    String?
+  genre          String?
+  director       String?
+  duration       Int?
+  status         MovieStatus    @default(WATCHLIST)
+  isFavorite     Boolean        @default(false)
+  starRating     Int?
+  categoryRating CategoryRating?
+  review         String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
