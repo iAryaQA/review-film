@@ -1,15 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { MovieStatus } from "@prisma/client";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { GenreMultiSelect } from "@/components/GenreMultiSelect";
 import { serializeGenres } from "@/lib/genres";
 
-export default function NewMoviePage() {
+function NewMovieForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
@@ -22,6 +23,10 @@ export default function NewMoviePage() {
     duration: "",
     status: "WATCHLIST" as MovieStatus,
     isFavorite: false,
+    priority: "" as string,
+    contentType: (searchParams.get("type") === "series" ? "SERIES" : "MOVIE") as "MOVIE" | "SERIES",
+    totalSeasons: "",
+    totalEpisodes: "",
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -51,11 +56,18 @@ export default function NewMoviePage() {
     setLoading(true);
 
     try {
-      const { genres, ...rest } = form;
+      const { genres, contentType, totalSeasons, totalEpisodes, ...rest } = form;
       const res = await fetch("/api/movies", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...rest, genre: serializeGenres(genres) }),
+        body: JSON.stringify({
+          ...rest,
+          genre: serializeGenres(genres),
+          priority: rest.priority || null,
+          type: contentType,
+          totalSeasons: totalSeasons ? parseInt(totalSeasons) : null,
+          totalEpisodes: totalEpisodes ? parseInt(totalEpisodes) : null,
+        }),
       });
 
       if (res.ok) {
@@ -82,11 +94,37 @@ export default function NewMoviePage() {
         Back to Library
       </Link>
 
-      <h1 className="text-2xl font-bold text-white mb-6">Add New Movie</h1>
+      <h1 className="text-2xl font-bold text-white mb-6">
+        Add New {form.contentType === "SERIES" ? "Series" : "Movie"}
+      </h1>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="bg-slate-900/50 rounded-xl border border-slate-800 p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-white">Movie Information</h2>
+          <h2 className="text-lg font-semibold text-white">
+            {form.contentType === "SERIES" ? "Series" : "Movie"} Information
+          </h2>
+
+          <div>
+            <label className="text-sm font-medium text-slate-300 mb-1.5 block">Type</label>
+            <div className="grid grid-cols-2 gap-3">
+              {(["MOVIE", "SERIES"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setForm({ ...form, contentType: t, totalSeasons: "", totalEpisodes: "" })}
+                  className={`py-2.5 rounded-lg text-sm font-medium border transition-colors ${
+                    form.contentType === t
+                      ? t === "SERIES"
+                        ? "bg-violet-600/20 border-violet-500 text-violet-300"
+                        : "bg-red-600/20 border-red-500 text-red-300"
+                      : "bg-slate-800 border-slate-700 text-slate-400 hover:border-slate-600"
+                  }`}
+                >
+                  {t === "MOVIE" ? "🎬 Movie" : "📺 Series"}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div>
             <label className="text-sm font-medium text-slate-300 mb-1.5 block">
@@ -97,7 +135,7 @@ export default function NewMoviePage() {
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
-              placeholder="Movie title"
+              placeholder={form.contentType === "SERIES" ? "Series title" : "Movie title"}
               required
               autoFocus
             />
@@ -105,9 +143,7 @@ export default function NewMoviePage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-                Year
-              </label>
+              <label className="text-sm font-medium text-slate-300 mb-1.5 block">Year</label>
               <input
                 type="number"
                 value={form.year}
@@ -120,7 +156,7 @@ export default function NewMoviePage() {
             </div>
             <div>
               <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-                Duration (minutes)
+                {form.contentType === "SERIES" ? "Ep. Duration (min)" : "Duration (min)"}
               </label>
               <input
                 type="number"
@@ -133,29 +169,52 @@ export default function NewMoviePage() {
             </div>
           </div>
 
-          <div>
-              <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-                Genres <span className="text-red-400">*</span>
-              </label>
-              <GenreMultiSelect value={form.genres} onChange={(v) => setForm({ ...form, genres: v })} />
+          {form.contentType === "SERIES" && (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-slate-300 mb-1.5 block">Total Seasons</label>
+                <input
+                  type="number"
+                  value={form.totalSeasons}
+                  onChange={(e) => setForm({ ...form, totalSeasons: e.target.value })}
+                  className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
+                  placeholder="e.g. 3"
+                  min="1"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-300 mb-1.5 block">Total Episodes</label>
+                <input
+                  type="number"
+                  value={form.totalEpisodes}
+                  onChange={(e) => setForm({ ...form, totalEpisodes: e.target.value })}
+                  className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
+                  placeholder="e.g. 24"
+                  min="1"
+                />
+              </div>
             </div>
-            <div>
-              <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-                Director
-              </label>
-              <input
-                type="text"
-                value={form.director}
-                onChange={(e) => setForm({ ...form, director: e.target.value })}
-                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
-                placeholder="e.g. Christopher Nolan"
-              />
-            </div>
+          )}
 
           <div>
             <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-              Poster URL
+              Genres <span className="text-red-400">*</span>
             </label>
+            <GenreMultiSelect value={form.genres} onChange={(v) => setForm({ ...form, genres: v })} />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-slate-300 mb-1.5 block">Director</label>
+            <input
+              type="text"
+              value={form.director}
+              onChange={(e) => setForm({ ...form, director: e.target.value })}
+              className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
+              placeholder="e.g. Christopher Nolan"
+            />
+          </div>
+
+          <div>
+            <label className="text-sm font-medium text-slate-300 mb-1.5 block">Poster URL</label>
             <input
               type="url"
               value={form.posterUrl}
@@ -166,15 +225,13 @@ export default function NewMoviePage() {
           </div>
 
           <div>
-            <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-              Description
-            </label>
+            <label className="text-sm font-medium text-slate-300 mb-1.5 block">Description</label>
             <textarea
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors resize-none"
               rows={3}
-              placeholder="Brief description of the movie"
+              placeholder={`Brief description of the ${form.contentType === "SERIES" ? "series" : "movie"}`}
             />
           </div>
         </div>
@@ -184,14 +241,10 @@ export default function NewMoviePage() {
 
           <div className="flex items-center gap-4">
             <div className="flex-1">
-              <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-                Status
-              </label>
+              <label className="text-sm font-medium text-slate-300 mb-1.5 block">Status</label>
               <select
                 value={form.status}
-                onChange={(e) =>
-                  setForm({ ...form, status: e.target.value as MovieStatus })
-                }
+                onChange={(e) => setForm({ ...form, status: e.target.value as MovieStatus })}
                 className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-colors"
               >
                 <option value="WATCHLIST">Watchlist</option>
@@ -204,15 +257,29 @@ export default function NewMoviePage() {
                 <input
                   type="checkbox"
                   checked={form.isFavorite}
-                  onChange={(e) =>
-                    setForm({ ...form, isFavorite: e.target.checked })
-                  }
+                  onChange={(e) => setForm({ ...form, isFavorite: e.target.checked })}
                   className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-red-500 focus:ring-red-500/50"
                 />
                 <span className="text-sm text-slate-300">Favorite</span>
               </label>
             </div>
           </div>
+
+          {form.status === "WATCHLIST" && (
+            <div>
+              <label className="text-sm font-medium text-slate-300 mb-1.5 block">Priority</label>
+              <select
+                value={form.priority}
+                onChange={(e) => setForm({ ...form, priority: e.target.value })}
+                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-colors"
+              >
+                <option value="">None</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
+            </div>
+          )}
         </div>
 
         {error && (
@@ -233,7 +300,7 @@ export default function NewMoviePage() {
                 Adding...
               </>
             ) : (
-              "Add Movie"
+              `Add ${form.contentType === "SERIES" ? "Series" : "Movie"}`
             )}
           </button>
           <Link
@@ -245,5 +312,13 @@ export default function NewMoviePage() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function NewMoviePage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center min-h-[60vh]"><div className="text-slate-400">Loading...</div></div>}>
+      <NewMovieForm />
+    </Suspense>
   );
 }

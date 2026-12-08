@@ -4,52 +4,51 @@ import { useState, useRef, useEffect } from "react";
 import { MovieStatus, CategoryRating } from "@prisma/client";
 import { SortOption } from "@/lib/types";
 import { GENRE_OPTIONS } from "@/lib/genres";
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 
 interface FilterBarProps {
   statusFilter?: MovieStatus | "";
-  genreFilter?: string;
+  genreFilter?: string[];          // multi-select array
   yearFilter?: string;
   categoryFilter?: CategoryRating | "";
   starFilter?: string;
   sortOption: SortOption;
   onStatusChange?: (v: MovieStatus | "") => void;
-  onGenreChange?: (v: string) => void;
+  onGenreChange?: (v: string[]) => void;
   onYearChange?: (v: string) => void;
   onCategoryChange?: (v: CategoryRating | "") => void;
   onStarChange?: (v: string) => void;
   onSortChange?: (v: SortOption) => void;
   showStatus?: boolean;
+  showPrioritySort?: boolean;
 }
 
 const STATUS_OPTIONS: { value: MovieStatus; label: string }[] = [
   { value: "WATCHLIST", label: "Watchlist" },
-  { value: "WATCHING", label: "Watching" },
-  { value: "DONE", label: "Done" },
+  { value: "WATCHING",  label: "Watching" },
+  { value: "DONE",      label: "Done" },
 ];
 
 const CATEGORY_OPTIONS: { value: CategoryRating; label: string }[] = [
   { value: "JELEK", label: "Jelek" },
   { value: "B_AJA", label: "B aja" },
   { value: "BAGUS", label: "Bagus" },
-  { value: "PEAK", label: "Peak" },
+  { value: "PEAK",  label: "Peak" },
 ];
 
-const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: "newest", label: "Newest Added" },
-  { value: "oldest", label: "Oldest Added" },
+const SORT_OPTIONS_BASE: { value: SortOption; label: string }[] = [
+  { value: "newest",         label: "Newest Added" },
+  { value: "oldest",         label: "Oldest Added" },
   { value: "highest_rating", label: "Highest Rating" },
-  { value: "lowest_rating", label: "Lowest Rating" },
-  { value: "alphabetical", label: "Alphabetical" },
+  { value: "lowest_rating",  label: "Lowest Rating" },
+  { value: "alphabetical",   label: "Alphabetical" },
 ];
+
+const SORT_OPTION_PRIORITY: { value: SortOption; label: string } =
+  { value: "priority", label: "Priority" };
 
 function SelectFilter({
-  label,
-  value,
-  onChange,
-  options,
-  includeEmpty = true,
-  emptyLabel = "All",
+  label, value, onChange, options, includeEmpty = true, emptyLabel = "All",
 }: {
   label: string;
   value: string;
@@ -69,56 +68,99 @@ function SelectFilter({
         >
           {includeEmpty && <option value="">{emptyLabel}</option>}
           {options.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
           ))}
         </select>
-        <ChevronDown
-          size={14}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-        />
+        <ChevronDown size={14} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
       </div>
     </div>
   );
 }
 
-function GenreFilterDropdown({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
+function GenreMultiFilterPills({
+  value,
+  onChange,
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) { setOpen(false); setQ(""); } };
+    const h = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setExpanded(false);
+    };
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, []);
-  const filtered = GENRE_OPTIONS.filter((g) => g.toLowerCase().includes(q.toLowerCase()));
+
+  const toggle = (genre: string) => {
+    onChange(
+      value.includes(genre) ? value.filter((g) => g !== genre) : [...value, genre]
+    );
+  };
+
+  const activeLabel =
+    value.length === 0
+      ? "Any genre"
+      : value.length === 1
+      ? value[0]
+      : `${value.length} genres`;
+
   return (
     <div ref={ref} className="relative">
       <label className="text-xs text-slate-400 mb-1 block">Genre</label>
       <button
         type="button"
-        onClick={() => setOpen(!open)}
-        className="flex items-center justify-between w-44 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm py-2 pl-3 pr-2 focus:outline-none focus:ring-2 focus:ring-red-500/50"
+        onClick={() => setExpanded((v) => !v)}
+        className="flex items-center justify-between min-w-[160px] bg-slate-800 border border-slate-700 rounded-lg text-white text-sm py-2 pl-3 pr-2 focus:outline-none focus:ring-2 focus:ring-red-500/50"
       >
-        <span className="truncate">{value || "Any genre"}</span>
+        <span className="truncate">{activeLabel}</span>
         <span className="flex items-center gap-1 shrink-0 ml-2">
-          {value && <span onClick={(e) => { e.stopPropagation(); onChange(""); }} className="p-0.5 hover:bg-slate-700 rounded"><X size={12} className="text-slate-400" /></span>}
-          <ChevronDown size={14} className={`text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
+          {value.length > 0 && (
+            <span
+              onClick={(e) => { e.stopPropagation(); onChange([]); }}
+              className="p-0.5 hover:bg-slate-700 rounded"
+            >
+              <X size={12} className="text-slate-400" />
+            </span>
+          )}
+          <ChevronDown size={14} className={`text-slate-400 transition-transform ${expanded ? "rotate-180" : ""}`} />
         </span>
       </button>
-      {open && (
-        <div className="absolute z-20 mt-2 w-56 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-hidden">
-          <div className="relative border-b border-slate-700">
-            <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search genre..." className="w-full pl-8 pr-3 py-2 bg-slate-800 text-white text-sm placeholder-slate-400 focus:outline-none" />
+
+      {expanded && (
+        <div className="absolute z-30 top-full mt-1 left-0 w-72 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl p-3">
+          <p className="text-xs text-slate-400 mb-2">Pilih satu atau lebih genre</p>
+          <div className="flex flex-wrap gap-1.5 max-h-52 overflow-y-auto">
+            {GENRE_OPTIONS.map((genre) => {
+              const active = value.includes(genre);
+              return (
+                <button
+                  key={genre}
+                  type="button"
+                  onClick={() => toggle(genre)}
+                  className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                    active
+                      ? "bg-red-600 border-red-500 text-white"
+                      : "bg-slate-700 border-slate-600 text-slate-300 hover:border-slate-500"
+                  }`}
+                >
+                  {genre}
+                </button>
+              );
+            })}
           </div>
-          <div className="max-h-60 overflow-auto p-1.5 space-y-0.5">
-            <button type="button" onClick={() => { onChange(""); setOpen(false); }} className={`w-full text-left px-2 py-1.5 rounded text-sm ${!value ? "bg-red-600 text-white" : "text-slate-300 hover:bg-slate-700"}`}>Any genre</button>
-            {filtered.length ? filtered.map((g) => (
-              <button key={g} type="button" onClick={() => { onChange(g); setOpen(false); }} className={`w-full text-left px-2 py-1.5 rounded text-sm ${value === g ? "bg-red-600 text-white" : "text-slate-300 hover:bg-slate-700"}`}>{g}</button>
-            )) : <p className="text-sm text-slate-500 px-2 py-3 text-center">No match</p>}
-          </div>
+          {value.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange([])}
+              className="mt-2 text-xs text-slate-400 hover:text-white transition-colors"
+            >
+              Clear all
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -127,7 +169,7 @@ function GenreFilterDropdown({ value, onChange }: { value: string; onChange: (v:
 
 export function FilterBar({
   statusFilter = "",
-  genreFilter = "",
+  genreFilter = [],
   yearFilter = "",
   categoryFilter = "",
   starFilter = "",
@@ -139,7 +181,12 @@ export function FilterBar({
   onStarChange,
   onSortChange,
   showStatus = true,
+  showPrioritySort = false,
 }: FilterBarProps) {
+  const sortOptions = showPrioritySort
+    ? [...SORT_OPTIONS_BASE, SORT_OPTION_PRIORITY]
+    : SORT_OPTIONS_BASE;
+
   return (
     <div className="flex flex-wrap gap-3 items-end">
       {showStatus && onStatusChange && (
@@ -152,7 +199,7 @@ export function FilterBar({
         />
       )}
       {onGenreChange && (
-        <GenreFilterDropdown value={genreFilter} onChange={onGenreChange} />
+        <GenreMultiFilterPills value={genreFilter} onChange={onGenreChange} />
       )}
       {onYearChange && (
         <div>
@@ -195,7 +242,7 @@ export function FilterBar({
           label="Sort By"
           value={sortOption}
           onChange={(v) => onSortChange(v as SortOption)}
-          options={SORT_OPTIONS}
+          options={sortOptions}
           includeEmpty={false}
         />
       )}

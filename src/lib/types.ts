@@ -1,6 +1,6 @@
-import { MovieStatus, CategoryRating } from "@prisma/client";
+import { MovieStatus, CategoryRating, WatchPriority, ContentType } from "@prisma/client";
 
-export type { MovieStatus, CategoryRating };
+export type { MovieStatus, CategoryRating, WatchPriority, ContentType };
 
 export interface MovieData {
   id: string;
@@ -16,8 +16,30 @@ export interface MovieData {
   starRating: number | null;
   categoryRating: CategoryRating | null;
   review: string | null;
-  createdAt: Date;
-  updatedAt: Date;
+  type: ContentType;
+  totalSeasons: number | null;
+  totalEpisodes: number | null;
+  priority: WatchPriority | null;
+  collectionId: string | null;
+  collectionOrder: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CollectionData {
+  id: string;
+  name: string;
+  coverMovieId: string | null;
+  coverMovie?: { posterUrl: string | null; title: string } | null;
+  movies?: MovieData[];
+  _count?: { movies: number };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GenreCount {
+  genre: string;
+  count: number;
 }
 
 export interface DashboardStats {
@@ -26,6 +48,7 @@ export interface DashboardStats {
   totalWatchlist: number;
   totalWatching: number;
   totalCompleted: number;
+  genreBreakdown: GenreCount[];
 }
 
 export type SortOption =
@@ -33,11 +56,12 @@ export type SortOption =
   | "oldest"
   | "highest_rating"
   | "lowest_rating"
-  | "alphabetical";
+  | "alphabetical"
+  | "priority";
 
 export interface FilterOptions {
   status?: MovieStatus;
-  genre?: string;
+  genres?: string[];
   year?: number;
   categoryRating?: CategoryRating;
   starRating?: number;

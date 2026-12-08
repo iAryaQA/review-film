@@ -61,6 +61,10 @@ export async function PUT(
     if (body.duration !== undefined) data.duration = body.duration ? parseInt(body.duration) : null;
     if (body.status !== undefined) data.status = body.status;
     if (body.isFavorite !== undefined) data.isFavorite = body.isFavorite;
+    if (body.priority !== undefined) data.priority = body.priority || null;
+    if (body.type !== undefined) data.type = body.type || "MOVIE";
+    if (body.totalSeasons !== undefined) data.totalSeasons = body.totalSeasons ? parseInt(body.totalSeasons) : null;
+    if (body.totalEpisodes !== undefined) data.totalEpisodes = body.totalEpisodes ? parseInt(body.totalEpisodes) : null;
 
     const newStatus = body.status || existingMovie.status;
     if (newStatus === "DONE") {

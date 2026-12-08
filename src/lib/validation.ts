@@ -1,4 +1,4 @@
-import { MovieStatus, CategoryRating } from "@prisma/client";
+import { MovieStatus, CategoryRating, WatchPriority, ContentType } from "@prisma/client";
 import { GENRE_OPTIONS } from "./genres";
 
 const GENRE_SET = new Set<string>(GENRE_OPTIONS);
@@ -10,12 +10,14 @@ export interface ValidationResult {
 
 const STATUSES = new Set<string>(Object.values(MovieStatus));
 const CATEGORIES = new Set<string>(Object.values(CategoryRating));
+const PRIORITIES = new Set<string>(Object.values(WatchPriority));
+const CONTENT_TYPES = new Set<string>(Object.values(ContentType));
 
 export function validateMovieInput(
   body: Record<string, unknown>,
   opts: { requireTitle?: boolean } = {}
 ): ValidationResult {
-  const { title, year, duration, status, categoryRating, starRating, genre } = body;
+  const { title, year, duration, status, categoryRating, starRating, genre, priority, type, totalSeasons, totalEpisodes } = body;
 
   if (opts.requireTitle && (!title || !String(title).trim())) {
     return { ok: false, error: "Title is required" };
@@ -44,13 +46,8 @@ export function validateMovieInput(
     }
   }
 
-  if (
-    categoryRating !== undefined &&
-    categoryRating !== null &&
-    categoryRating !== ""
-  ) {
-    const value = String(categoryRating).trim();
-    if (!CATEGORIES.has(value)) {
+  if (categoryRating !== undefined && categoryRating !== null && categoryRating !== "") {
+    if (!CATEGORIES.has(String(categoryRating).trim())) {
       return { ok: false, error: "Category must be one of JELEK, B_AJA, BAGUS, PEAK" };
     }
   }
@@ -59,6 +56,32 @@ export function validateMovieInput(
     const r = parseInt(String(starRating), 10);
     if (isNaN(r) || r < 1 || r > 5) {
       return { ok: false, error: "Star rating must be between 1 and 5" };
+    }
+  }
+
+  if (priority !== undefined && priority !== null && priority !== "") {
+    if (!PRIORITIES.has(String(priority).trim())) {
+      return { ok: false, error: "Priority must be one of HIGH, MEDIUM, LOW" };
+    }
+  }
+
+  if (type !== undefined && type !== null && type !== "") {
+    if (!CONTENT_TYPES.has(String(type).trim())) {
+      return { ok: false, error: "Type must be one of MOVIE, SERIES" };
+    }
+  }
+
+  if (totalSeasons !== undefined && totalSeasons !== null && totalSeasons !== "") {
+    const s = parseInt(String(totalSeasons), 10);
+    if (isNaN(s) || s < 1) {
+      return { ok: false, error: "Total seasons must be a positive number" };
+    }
+  }
+
+  if (totalEpisodes !== undefined && totalEpisodes !== null && totalEpisodes !== "") {
+    const e = parseInt(String(totalEpisodes), 10);
+    if (isNaN(e) || e < 1) {
+      return { ok: false, error: "Total episodes must be a positive number" };
     }
   }
 

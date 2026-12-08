@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { gsap } from "gsap";
+import { useGSAP } from "@gsap/react";
+import { ActionLink as Link } from "@/components/ActionLink";
+import { ImportModal } from "@/components/ImportModal";
+import { useToast } from "@/components/Toast";
+import { GenrePieChart } from "@/components/GenrePieChart";
+
 import { MovieData, DashboardStats } from "@/lib/types";
 import { MovieCard } from "@/components/MovieCard";
 import {
@@ -10,8 +17,9 @@ import {
   CheckCircle2,
   Plus,
   ArrowRight,
+  Upload,
 } from "lucide-react";
-import Link from "next/link";
+
 
 function MovieSection({
   title,
@@ -24,9 +32,17 @@ function MovieSection({
   viewAllHref: string;
   onToggle: (id: string) => void;
 }) {
-  if (movies.length === 0) return null;
+  const section = useRef<HTMLElement>(null);
+  const movieKey = JSON.stringify(movies.map((movie) => movie.id));
+  useGSAP(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.from(gsap.utils.toArray("[data-movie-enter]", section.current), {
+      opacity: 0, y: 24, duration: 0.5, stagger: 0.065,
+      ease: "power2.out", clearProps: "opacity,transform",
+    });
+  }, { scope: section, dependencies: [movieKey] });
   return (
-    <section>
+    <section ref={section} hidden={movies.length === 0}>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg font-semibold text-white">{title}</h2>
         <Link
@@ -38,11 +54,9 @@ function MovieSection({
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
         {movies.map((movie) => (
-          <MovieCard
-            key={movie.id}
-            movie={movie}
-            onToggleFavorite={onToggle}
-          />
+          <div key={movie.id} data-movie-enter>
+            <MovieCard movie={movie} onToggleFavorite={onToggle} />
+          </div>
         ))}
       </div>
     </section>
@@ -56,32 +70,65 @@ export default function DashboardPage() {
   const [watchlistMovies, setWatchlistMovies] = useState<MovieData[]>([]);
   const [completedMovies, setCompletedMovies] = useState<MovieData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const { addToast } = useToast();
+
+  const fetchData = useCallback(async () => {
+    try {
+      const [statsRes, recentRes, favRes, watchRes, doneRes] =
+        await Promise.all([
+          fetch("/api/stats"),
+          fetch("/api/movies?sort=newest"),
+          fetch("/api/movies?favorites=true"),
+          fetch("/api/movies?status=WATCHLIST&sort=newest"),
+          fetch("/api/movies?status=DONE&sort=newest"),
+        ]);
+
+      if (statsRes.ok) setStats(await statsRes.json());
+      if (recentRes.ok) setRecentMovies((await recentRes.json()).slice(0, 5));
+      if (favRes.ok) setFavoriteMovies((await favRes.json()).slice(0, 5));
+      if (watchRes.ok) setWatchlistMovies((await watchRes.json()).slice(0, 5));
+      if (doneRes.ok) setCompletedMovies((await doneRes.json()).slice(0, 5));
+    } catch (err) {
+      console.error("Failed to fetch dashboard data:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function fetchData() {
-      try {
-        const [statsRes, recentRes, favRes, watchRes, doneRes] =
-          await Promise.all([
-            fetch("/api/stats"),
-            fetch("/api/movies?sort=newest"),
-            fetch("/api/movies?favorites=true"),
-            fetch("/api/movies?status=WATCHLIST&sort=newest"),
-            fetch("/api/movies?status=DONE&sort=newest"),
-          ]);
-
-        if (statsRes.ok) setStats(await statsRes.json());
-        if (recentRes.ok) setRecentMovies((await recentRes.json()).slice(0, 5));
-        if (favRes.ok) setFavoriteMovies((await favRes.json()).slice(0, 5));
-        if (watchRes.ok) setWatchlistMovies((await watchRes.json()).slice(0, 5));
-        if (doneRes.ok) setCompletedMovies((await doneRes.json()).slice(0, 5));
-      } catch (err) {
-        console.error("Failed to fetch dashboard data:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchData();
-  }, []);
+  }, [fetchData]);
+
+  const handleImportSuccess = useCallback(
+    (imported: number, skipped: number) => {
+      addToast(`${imported} film berhasil ditambahkan, ${skipped} di-skip`, "success");
+      fetchData();
+    },
+    [addToast, fetchData]
+  );
+
+  useGSAP(() => {
+    if (loading) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.from(gsap.utils.toArray("[data-stat-card]", root.current), {
+      opacity: 0, y: 20, duration: 0.5, stagger: 0.07,
+      ease: "power2.out", clearProps: "opacity,transform",
+    });
+    const numbers = gsap.utils.toArray("[data-stat-value]", root.current) as HTMLElement[];
+    numbers.forEach((element: HTMLElement, index: number) => {
+      const value = Number(element.dataset.statValue);
+      const counter = { value: 0 };
+      element.innerText = "0";
+      gsap.to(counter, {
+        value, duration: 1, delay: index * 0.07, ease: "power2.out",
+        onUpdate: () => { element.innerText = String(Math.round(counter.value)); },
+        onComplete: () => { element.innerText = String(value); },
+      });
+    });
+  }, { scope: root, dependencies: [loading] });
 
   const handleToggleFavorite = async (id: string) => {
     const movie = [...recentMovies, ...favoriteMovies, ...watchlistMovies, ...completedMovies].find(
@@ -118,78 +165,62 @@ export default function DashboardPage() {
   }
 
   const statCards = [
-    {
-      label: "Total Movies",
-      value: stats?.totalMovies ?? 0,
-      icon: Film,
-      color: "text-red-400",
-      bg: "bg-red-600/10 border-red-600/20",
-    },
-    {
-      label: "Favorites",
-      value: stats?.totalFavorites ?? 0,
-      icon: Heart,
-      color: "text-pink-400",
-      bg: "bg-pink-600/10 border-pink-600/20",
-    },
-    {
-      label: "Watchlist",
-      value: stats?.totalWatchlist ?? 0,
-      icon: ListTodo,
-      color: "text-blue-400",
-      bg: "bg-blue-600/10 border-blue-600/20",
-    },
-    {
-      label: "Completed",
-      value: stats?.totalCompleted ?? 0,
-      icon: CheckCircle2,
-      color: "text-emerald-400",
-      bg: "bg-emerald-600/10 border-emerald-600/20",
-    },
+    { label: "Total Movies", value: stats?.totalMovies ?? 0, icon: Film, color: "text-red-400", bg: "bg-red-600/10 border-red-600/20" },
+    { label: "Favorites",    value: stats?.totalFavorites ?? 0, icon: Heart, color: "text-pink-400", bg: "bg-pink-600/10 border-pink-600/20" },
+    { label: "Watchlist",    value: stats?.totalWatchlist ?? 0, icon: ListTodo, color: "text-blue-400", bg: "bg-blue-600/10 border-blue-600/20" },
+    { label: "Completed",    value: stats?.totalCompleted ?? 0, icon: CheckCircle2, color: "text-emerald-400", bg: "bg-emerald-600/10 border-emerald-600/20" },
   ];
 
-  const quickActions = [
+  type QuickAction =
+    | { label: string; href: string; icon: React.ElementType; color: string; onClick?: never }
+    | { label: string; onClick: () => void; icon: React.ElementType; color: string; href?: never };
+
+  const quickActions: QuickAction[] = [
     { label: "Add Movie", href: "/movies/new", icon: Plus, color: "bg-red-600 hover:bg-red-500" },
     { label: "View Library", href: "/movies", icon: Film, color: "bg-slate-700 hover:bg-slate-600" },
     { label: "Favorites", href: "/favorites", icon: Heart, color: "bg-slate-700 hover:bg-slate-600" },
     { label: "Watchlist", href: "/watchlist", icon: ListTodo, color: "bg-slate-700 hover:bg-slate-600" },
+    { label: "Import", icon: Upload, color: "bg-slate-700 hover:bg-slate-600", onClick: () => setImportModalOpen(true) },
   ];
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8">
+    <div ref={root} className="max-w-7xl mx-auto space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-white mb-1">Welcome back</h1>
         <p className="text-slate-400">Here&apos;s your movie collection overview</p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {statCards.map((stat) => (
-          <div
-            key={stat.label}
-            className={`rounded-xl border p-5 ${stat.bg}`}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <stat.icon size={20} className={stat.color} />
-            </div>
-            <div className={`text-3xl font-bold ${stat.color}`}>
-              {stat.value}
-            </div>
-            <div className="text-sm text-slate-400 mt-1">{stat.label}</div>
-          </div>
-        ))}
-      </div>
+      <GenrePieChart
+        data={stats?.genreBreakdown ?? []}
+        totalMovies={stats?.totalMovies ?? 0}
+        totalWatchlist={stats?.totalWatchlist ?? 0}
+        totalWatching={stats?.totalWatching ?? 0}
+        totalCompleted={stats?.totalCompleted ?? 0}
+        totalFavorites={stats?.totalFavorites ?? 0}
+      />
 
       <div className="flex flex-wrap gap-3">
-        {quickActions.map((action) => (
-          <Link
-            key={action.label}
-            href={action.href}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${action.color}`}
-          >
-            <action.icon size={16} />
-            {action.label}
-          </Link>
-        ))}
+        {quickActions.map((action) =>
+          action.href ? (
+            <Link
+              key={action.label}
+              href={action.href}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${action.color}`}
+            >
+              <action.icon size={16} />
+              {action.label}
+            </Link>
+          ) : (
+            <button
+              key={action.label}
+              onClick={action.onClick}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${action.color}`}
+            >
+              <action.icon size={16} />
+              {action.label}
+            </button>
+          )
+        )}
       </div>
 
       <MovieSection
@@ -233,6 +264,12 @@ export default function DashboardPage() {
             </Link>
           </div>
         )}
+
+      <ImportModal
+        isOpen={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        onImportSuccess={handleImportSuccess}
+      />
     </div>
   );
 }

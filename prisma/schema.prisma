@@ -20,6 +20,17 @@ enum CategoryRating {
   PEAK
 }
 
+enum WatchPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ContentType {
+  MOVIE
+  SERIES
+}
+
 model Owner {
   id           String   @id @default(cuid())
   username     String   @unique
@@ -29,20 +40,36 @@ model Owner {
   updatedAt    DateTime @updatedAt
 }
 
+model Collection {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  coverMovieId String?
+  movies       Movie[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
 model Movie {
-  id             String         @id @default(cuid())
-  title          String
-  year           Int?
-  posterUrl      String?
-  description    String?
-  genre          String?
-  director       String?
-  duration       Int?
-  status         MovieStatus    @default(WATCHLIST)
-  isFavorite     Boolean        @default(false)
-  starRating     Int?
-  categoryRating CategoryRating?
-  review         String?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id              String          @id @default(cuid())
+  title           String
+  year            Int?
+  posterUrl       String?
+  description     String?
+  genre           String?
+  director        String?
+  duration        Int?
+  status          MovieStatus     @default(WATCHLIST)
+  isFavorite      Boolean         @default(false)
+  starRating      Int?
+  categoryRating  CategoryRating?
+  review          String?
+  priority        WatchPriority?
+  type            ContentType     @default(MOVIE)
+  totalSeasons    Int?
+  totalEpisodes   Int?
+  collectionId    String?
+  collectionOrder Int?
+  collection      Collection?     @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 }

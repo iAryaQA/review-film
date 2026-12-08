@@ -8,6 +8,7 @@ import { CategoryBadge } from "@/components/CategoryBadge";
 import { StarRating, StarRatingDisplay } from "@/components/StarRating";
 import { ConfirmModal } from "@/components/Modal";
 import { useToast } from "@/components/Toast";
+import { TypeBadge } from "@/components/TypeBadge";
 import { parseGenres } from "@/lib/genres";
 import {
   ArrowLeft,
@@ -251,6 +252,7 @@ export default function MovieDetailPage({
                   {movie.title}
                 </h1>
                 <div className="flex items-center gap-3 flex-wrap">
+                  {movie.type && <TypeBadge type={movie.type} />}
                   <StatusBadge status={movie.status} />
                   {movie.isFavorite && (
                     <span className="inline-flex items-center gap-1 text-sm text-pink-400">
@@ -275,10 +277,19 @@ export default function MovieDetailPage({
                   {movie.director}
                 </span>
               )}
+              {movie.type === "SERIES" && (movie.totalSeasons || movie.totalEpisodes) && (
+                <span className="flex items-center gap-1.5">
+                  📺
+                  {[
+                    movie.totalSeasons ? `${movie.totalSeasons} season${movie.totalSeasons > 1 ? 's' : ''}` : null,
+                    movie.totalEpisodes ? `${movie.totalEpisodes} episode${movie.totalEpisodes > 1 ? 's' : ''}` : null
+                  ].filter(Boolean).join(' · ')}
+                </span>
+              )}
               {movie.duration && (
                 <span className="flex items-center gap-1.5">
                   <Clock size={14} />
-                  {movie.duration} min
+                  {movie.duration} min{movie.type === "SERIES" ? "/ep" : ""}
                 </span>
               )}
             </div>

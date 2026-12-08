@@ -12,11 +12,12 @@ export default function CompletedPage() {
   const [movies, setMovies] = useState<MovieData[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [genreFilter, setGenreFilter] = useState("");
+  const [genreFilter, setGenreFilter] = useState<string[]>([]);
   const [yearFilter, setYearFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategoryRating | "">("");
   const [starFilter, setStarFilter] = useState("");
   const [sortOption, setSortOption] = useState<SortOption>("newest");
+  const [typeTab, setTypeTab] = useState<"ALL" | "MOVIE" | "SERIES">("ALL");
 
   const fetchMovies = useCallback(async () => {
     setLoading(true);
@@ -24,10 +25,11 @@ export default function CompletedPage() {
       const params = new URLSearchParams();
       params.set("status", "DONE");
       if (search) params.set("search", search);
-      if (genreFilter) params.set("genre", genreFilter);
+      if (genreFilter.length) params.set("genres", genreFilter.join(","));
       if (yearFilter) params.set("year", yearFilter);
       if (categoryFilter) params.set("category", categoryFilter);
       if (starFilter) params.set("star", starFilter);
+      if (typeTab !== "ALL") params.set("type", typeTab);
       params.set("sort", sortOption);
 
       const res = await fetch(`/api/movies?${params.toString()}`);
@@ -39,7 +41,7 @@ export default function CompletedPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, genreFilter, yearFilter, categoryFilter, starFilter, sortOption]);
+  }, [search, genreFilter, yearFilter, categoryFilter, starFilter, sortOption, typeTab]);
 
   useEffect(() => {
     const debounce = setTimeout(fetchMovies, 300);
@@ -69,6 +71,25 @@ export default function CompletedPage() {
       <div>
         <h1 className="text-2xl font-bold text-white">Completed</h1>
         <p className="text-slate-400 text-sm mt-1">Movies you&apos;ve finished watching</p>
+      </div>
+
+      <div className="flex gap-2 border-b border-slate-700">
+        {(["ALL", "MOVIE", "SERIES"] as const).map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setTypeTab(tab)}
+            className={`px-4 py-2 text-sm font-medium transition-colors relative ${
+              typeTab === tab
+                ? "text-red-400"
+                : "text-slate-400 hover:text-slate-300"
+            }`}
+          >
+            {tab === "ALL" ? "All" : tab === "MOVIE" ? "Movies" : "Series"}
+            {typeTab === tab && (
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-500" />
+            )}
+          </button>
+        ))}
       </div>
 
       <SearchBar value={search} onChange={setSearch} placeholder="Search completed movies..." />

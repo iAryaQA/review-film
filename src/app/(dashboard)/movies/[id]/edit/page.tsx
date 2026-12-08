@@ -30,6 +30,10 @@ export default function EditMoviePage({
     duration: "",
     status: "WATCHLIST" as MovieStatus,
     isFavorite: false,
+    priority: "" as string,
+    contentType: "MOVIE" as "MOVIE" | "SERIES",
+    totalSeasons: "",
+    totalEpisodes: "",
   });
 
   useEffect(() => {
@@ -48,6 +52,10 @@ export default function EditMoviePage({
             duration: movie.duration?.toString() || "",
             status: movie.status,
             isFavorite: movie.isFavorite,
+            priority: movie.priority || "",
+            contentType: movie.type || "MOVIE",
+            totalSeasons: movie.totalSeasons?.toString() || "",
+            totalEpisodes: movie.totalEpisodes?.toString() || "",
           });
         } else {
           addToast("Movie not found", "error");
@@ -102,6 +110,10 @@ export default function EditMoviePage({
           duration: form.duration,
           status: form.status,
           isFavorite: form.isFavorite,
+          priority: form.priority || null,
+          type: form.contentType,
+          totalSeasons: form.totalSeasons ? parseInt(form.totalSeasons) : null,
+          totalEpisodes: form.totalEpisodes ? parseInt(form.totalEpisodes) : null,
         }),
       });
 
@@ -140,11 +152,37 @@ export default function EditMoviePage({
         Back to Movie
       </Link>
 
-      <h1 className="text-2xl font-bold text-white mb-6">Edit Movie</h1>
+      <h1 className="text-2xl font-bold text-white mb-6">
+        Edit {form.contentType === "SERIES" ? "Series" : "Movie"}
+      </h1>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="bg-slate-900/50 rounded-xl border border-slate-800 p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-white">Movie Information</h2>
+          <h2 className="text-lg font-semibold text-white">
+            {form.contentType === "SERIES" ? "Series" : "Movie"} Information
+          </h2>
+
+          <div>
+            <label className="text-sm font-medium text-slate-300 mb-1.5 block">Type</label>
+            <div className="grid grid-cols-2 gap-3">
+              {(["MOVIE", "SERIES"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setForm({ ...form, contentType: t, totalSeasons: "", totalEpisodes: "" })}
+                  className={`py-2.5 rounded-lg text-sm font-medium border transition-colors ${
+                    form.contentType === t
+                      ? t === "SERIES"
+                        ? "bg-violet-600/20 border-violet-500 text-violet-300"
+                        : "bg-red-600/20 border-red-500 text-red-300"
+                      : "bg-slate-800 border-slate-700 text-slate-400 hover:border-slate-600"
+                  }`}
+                >
+                  {t === "MOVIE" ? "🎬 Movie" : "📺 Series"}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div>
             <label className="text-sm font-medium text-slate-300 mb-1.5 block">
@@ -161,9 +199,7 @@ export default function EditMoviePage({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-                Year
-              </label>
+              <label className="text-sm font-medium text-slate-300 mb-1.5 block">Year</label>
               <input
                 type="number"
                 value={form.year}
@@ -175,7 +211,7 @@ export default function EditMoviePage({
             </div>
             <div>
               <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-                Duration (minutes)
+                {form.contentType === "SERIES" ? "Ep. Duration (min)" : "Duration (min)"}
               </label>
               <input
                 type="number"
@@ -187,28 +223,51 @@ export default function EditMoviePage({
             </div>
           </div>
 
-          <div>
-              <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-                Genres <span className="text-red-400">*</span>
-              </label>
-              <GenreMultiSelect value={form.genres} onChange={(v) => setForm({ ...form, genres: v })} />
+          {form.contentType === "SERIES" && (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-slate-300 mb-1.5 block">Total Seasons</label>
+                <input
+                  type="number"
+                  value={form.totalSeasons}
+                  onChange={(e) => setForm({ ...form, totalSeasons: e.target.value })}
+                  className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
+                  placeholder="e.g. 3"
+                  min="1"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-300 mb-1.5 block">Total Episodes</label>
+                <input
+                  type="number"
+                  value={form.totalEpisodes}
+                  onChange={(e) => setForm({ ...form, totalEpisodes: e.target.value })}
+                  className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
+                  placeholder="e.g. 24"
+                  min="1"
+                />
+              </div>
             </div>
-            <div>
-              <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-                Director
-              </label>
-              <input
-                type="text"
-                value={form.director}
-                onChange={(e) => setForm({ ...form, director: e.target.value })}
-                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
-              />
-            </div>
+          )}
 
           <div>
             <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-              Poster URL
+              Genres <span className="text-red-400">*</span>
             </label>
+            <GenreMultiSelect value={form.genres} onChange={(v) => setForm({ ...form, genres: v })} />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-slate-300 mb-1.5 block">Director</label>
+            <input
+              type="text"
+              value={form.director}
+              onChange={(e) => setForm({ ...form, director: e.target.value })}
+              className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
+            />
+          </div>
+
+          <div>
+            <label className="text-sm font-medium text-slate-300 mb-1.5 block">Poster URL</label>
             <input
               type="url"
               value={form.posterUrl}
@@ -218,9 +277,7 @@ export default function EditMoviePage({
           </div>
 
           <div>
-            <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-              Description
-            </label>
+            <label className="text-sm font-medium text-slate-300 mb-1.5 block">Description</label>
             <textarea
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -235,14 +292,10 @@ export default function EditMoviePage({
 
           <div className="flex items-center gap-4">
             <div className="flex-1">
-              <label className="text-sm font-medium text-slate-300 mb-1.5 block">
-                Status
-              </label>
+              <label className="text-sm font-medium text-slate-300 mb-1.5 block">Status</label>
               <select
                 value={form.status}
-                onChange={(e) =>
-                  setForm({ ...form, status: e.target.value as MovieStatus })
-                }
+                onChange={(e) => setForm({ ...form, status: e.target.value as MovieStatus })}
                 className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-colors"
               >
                 <option value="WATCHLIST">Watchlist</option>
@@ -255,15 +308,29 @@ export default function EditMoviePage({
                 <input
                   type="checkbox"
                   checked={form.isFavorite}
-                  onChange={(e) =>
-                    setForm({ ...form, isFavorite: e.target.checked })
-                  }
+                  onChange={(e) => setForm({ ...form, isFavorite: e.target.checked })}
                   className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-red-500 focus:ring-red-500/50"
                 />
                 <span className="text-sm text-slate-300">Favorite</span>
               </label>
             </div>
           </div>
+
+          {form.status === "WATCHLIST" && (
+            <div>
+              <label className="text-sm font-medium text-slate-300 mb-1.5 block">Priority</label>
+              <select
+                value={form.priority}
+                onChange={(e) => setForm({ ...form, priority: e.target.value })}
+                className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-colors"
+              >
+                <option value="">None</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
+            </div>
+          )}
         </div>
 
         {error && (
