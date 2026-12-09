@@ -74,8 +74,19 @@ export async function GET(request: Request) {
       orderBy = { createdAt: "desc" };
   }
 
-  const movies = await prisma.movie.findMany({ where, orderBy });
-  return NextResponse.json(movies);
+  const limitNum = parseInt(searchParams.get("limit") || "0");
+  const pageNum  = Math.max(1, parseInt(searchParams.get("page") || "1"));
+
+  if (limitNum > 0) {
+    const [movies, total] = await Promise.all([
+      prisma.movie.findMany({ where, orderBy, skip: (pageNum - 1) * limitNum, take: limitNum }),
+      prisma.movie.count({ where }),
+    ]);
+    return NextResponse.json({ data: movies, total, page: pageNum, limit: limitNum, totalPages: Math.ceil(total / limitNum) });
+  } else {
+    const movies = await prisma.movie.findMany({ where, orderBy });
+    return NextResponse.json(movies);
+  }
 }
 
 export async function POST(request: Request) {

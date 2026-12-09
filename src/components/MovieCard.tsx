@@ -10,7 +10,7 @@ import { CategoryBadge } from "./CategoryBadge";
 import { StarRatingDisplay } from "./StarRating";
 import { PriorityBadge } from "./PriorityBadge";
 import { TypeBadge } from "./TypeBadge";
-import { Heart, Film } from "lucide-react";
+import { Heart, Film, Pencil } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { parseGenres } from "@/lib/genres";
@@ -111,29 +111,40 @@ export function MovieCard({ movie, onToggleFavorite }: MovieCardProps) {
           </div>
         </div>
       </Link>
-          {onToggleFavorite && (
-            <button
-              id={`${id}-favorite`}
-              type="button"
-              aria-label={`${movie.isFavorite ? "Remove from" : "Add to"} favorites: ${movie.title}`}
-              aria-pressed={movie.isFavorite}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onToggleFavorite(movie.id);
-              }}
-              className="absolute top-2 right-2 p-2.5 rounded-full bg-black/50 backdrop-blur-sm transition-colors hover:bg-black/70 focus-visible:outline-2 focus-visible:outline-rose-400"
-            >
-              <span ref={heart} className="inline-flex"><Heart
-                size={16}
-                className={
-                  movie.isFavorite
-                    ? "fill-red-500 text-red-500"
-                    : "text-white/70"
-                }
-              /></span>
-            </button>
-          )}
+      <div className="absolute top-2 right-2 flex items-center gap-1">
+        <Link
+          id={`${id}-edit`}
+          href={`/movies/${movie.id}/edit?from=library`}
+          onClick={(e) => e.stopPropagation()}
+          aria-label={`Edit ${movie.title}`}
+          className="w-8 h-8 flex items-center justify-center rounded-full bg-black/50 backdrop-blur-sm transition-colors hover:bg-black/70 focus-visible:outline-2 focus-visible:outline-rose-400"
+        >
+          <Pencil size={14} className="text-white/70" />
+        </Link>
+        {onToggleFavorite && (
+          <button
+            id={`${id}-favorite`}
+            type="button"
+            aria-label={`${movie.isFavorite ? "Remove from" : "Add to"} favorites: ${movie.title}`}
+            aria-pressed={movie.isFavorite}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleFavorite(movie.id);
+            }}
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-black/50 backdrop-blur-sm transition-colors hover:bg-black/70 focus-visible:outline-2 focus-visible:outline-rose-400"
+          >
+            <span ref={heart} className="inline-flex"><Heart
+              size={14}
+              className={
+                movie.isFavorite
+                  ? "fill-red-500 text-red-500"
+                  : "text-white/70"
+              }
+            /></span>
+          </button>
+        )}
+      </div>
       <div className="p-3 space-y-2">
         {movie.type && <TypeBadge type={movie.type} />}
         {movie.status === "WATCHLIST" && movie.priority && (

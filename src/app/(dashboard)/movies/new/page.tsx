@@ -7,6 +7,7 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { GenreMultiSelect } from "@/components/GenreMultiSelect";
 import { serializeGenres } from "@/lib/genres";
+import { TmdbTitleInput, type TmdbAutofillData } from "@/components/TmdbTitleInput";
 
 function NewMovieForm() {
   const router = useRouter();
@@ -28,6 +29,22 @@ function NewMovieForm() {
     totalSeasons: "",
     totalEpisodes: "",
   });
+
+  const handleAutofill = (data: TmdbAutofillData) => {
+    setForm((prev) => ({
+      ...prev,
+      title: data.title,
+      year: data.year ?? prev.year,
+      posterUrl: data.posterUrl ?? prev.posterUrl,
+      description: data.description ?? prev.description,
+      genres: data.genres.length > 0 ? data.genres : prev.genres,
+      director: data.director ?? prev.director,
+      duration: data.duration != null ? String(data.duration) : prev.duration,
+      contentType: data.contentType,
+      totalSeasons: data.totalSeasons != null ? String(data.totalSeasons) : prev.totalSeasons,
+      totalEpisodes: data.totalEpisodes != null ? String(data.totalEpisodes) : prev.totalEpisodes,
+    }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,12 +147,12 @@ function NewMovieForm() {
             <label className="text-sm font-medium text-slate-300 mb-1.5 block">
               Title <span className="text-red-400">*</span>
             </label>
-            <input
-              type="text"
+            <TmdbTitleInput
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
-              placeholder={form.contentType === "SERIES" ? "Series title" : "Movie title"}
+              contentType={form.contentType}
+              onChange={(v) => setForm({ ...form, title: v })}
+              onAutofill={handleAutofill}
+              mode="new"
               required
               autoFocus
             />

@@ -1,21 +1,21 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, use, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { MovieStatus } from "@prisma/client";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { GenreMultiSelect } from "@/components/GenreMultiSelect";
 import { parseGenres, serializeGenres } from "@/lib/genres";
 import { useToast } from "@/components/Toast";
+import { TmdbTitleInput, type TmdbAutofillData } from "@/components/TmdbTitleInput";
 
-export default function EditMoviePage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = use(params);
+function EditMovieForm({ id }: { id: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const from = searchParams.get("from");
+  const backHref = from === "library" ? "/movies" : `/movies/${id}`;
+  const backLabel = from === "library" ? "Back to Library" : "Back to Movie";
   const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -70,6 +70,23 @@ export default function EditMoviePage({
     fetchMovie();
   }, [id, router, addToast]);
 
+  const handleAutofill = (data: TmdbAutofillData) => {
+    setForm((prev) => ({
+      ...prev,
+      // title always updates (user searched for it)
+      title: data.title,
+      year: prev.year || (data.year ?? ""),
+      posterUrl: prev.posterUrl || (data.posterUrl ?? ""),
+      description: prev.description || (data.description ?? ""),
+      genres: prev.genres.length > 0 ? prev.genres : data.genres,
+      director: prev.director || (data.director ?? ""),
+      duration: prev.duration || (data.duration != null ? String(data.duration) : ""),
+      contentType: data.contentType,
+      totalSeasons: prev.totalSeasons || (data.totalSeasons != null ? String(data.totalSeasons) : ""),
+      totalEpisodes: prev.totalEpisodes || (data.totalEpisodes != null ? String(data.totalEpisodes) : ""),
+    }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -119,7 +136,7 @@ export default function EditMoviePage({
 
       if (res.ok) {
         addToast("Movie updated successfully");
-        setTimeout(() => router.push(`/movies/${id}`), 1200);
+        setTimeout(() => router.push(backHref), 1200);
       } else {
         const data = await res.json();
         setError(data.error || "Failed to update movie");
@@ -145,11 +162,11 @@ export default function EditMoviePage({
   return (
     <div className="max-w-2xl mx-auto">
       <Link
-        href={`/movies/${id}`}
+        href={backHref}
         className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors mb-6"
       >
         <ArrowLeft size={16} />
-        Back to Movie
+        {backLabel}
       </Link>
 
       <h1 className="text-2xl font-bold text-white mb-6">
@@ -188,11 +205,12 @@ export default function EditMoviePage({
             <label className="text-sm font-medium text-slate-300 mb-1.5 block">
               Title <span className="text-red-400">*</span>
             </label>
-            <input
-              type="text"
+            <TmdbTitleInput
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/50 focus:border-red-500 transition-colors"
+              contentType={form.contentType}
+              onChange={(v) => setForm({ ...form, title: v })}
+              onAutofill={handleAutofill}
+              mode="edit"
               required
             />
           </div>
@@ -355,7 +373,7 @@ export default function EditMoviePage({
             )}
           </button>
           <Link
-            href={`/movies/${id}`}
+            href={backHref}
             className="px-6 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-medium rounded-lg transition-colors"
           >
             Cancel
@@ -363,5 +381,18 @@ export default function EditMoviePage({
         </div>
       </form>
     </div>
+  );
+}
+
+export default function EditMoviePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center min-h-[60vh]"><div className="text-slate-400">Loading...</div></div>}>
+      <EditMovieForm id={id} />
+    </Suspense>
   );
 }

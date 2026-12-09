@@ -7,6 +7,7 @@ import { MovieCard } from "@/components/MovieCard";
 import { SearchBar } from "@/components/SearchBar";
 import { FilterBar } from "@/components/FilterBar";
 import { CheckCircle2 } from "lucide-react";
+import { Pagination } from "@/components/Pagination";
 
 export default function CompletedPage() {
   const [movies, setMovies] = useState<MovieData[]>([]);
@@ -18,6 +19,10 @@ export default function CompletedPage() {
   const [starFilter, setStarFilter] = useState("");
   const [sortOption, setSortOption] = useState<SortOption>("newest");
   const [typeTab, setTypeTab] = useState<"ALL" | "MOVIE" | "SERIES">("ALL");
+  const [page, setPage]             = useState(1);
+  const [limit, setLimit]           = useState(25);
+  const [total, setTotal]           = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
 
   const fetchMovies = useCallback(async () => {
     setLoading(true);
@@ -31,16 +36,25 @@ export default function CompletedPage() {
       if (starFilter) params.set("star", starFilter);
       if (typeTab !== "ALL") params.set("type", typeTab);
       params.set("sort", sortOption);
+      params.set("limit", limit.toString());
+      params.set("page", page.toString());
 
       const res = await fetch(`/api/movies?${params.toString()}`);
       if (res.ok) {
-        setMovies(await res.json());
+        const json = await res.json();
+        setMovies(json.data ?? json);
+        setTotal(json.total ?? 0);
+        setTotalPages(json.totalPages ?? 0);
       }
     } catch (err) {
       console.error("Failed to fetch completed movies:", err);
     } finally {
       setLoading(false);
     }
+  }, [search, genreFilter, yearFilter, categoryFilter, starFilter, sortOption, typeTab, page, limit]);
+
+  useEffect(() => {
+    setPage(1);
   }, [search, genreFilter, yearFilter, categoryFilter, starFilter, sortOption, typeTab]);
 
   useEffect(() => {
@@ -130,15 +144,21 @@ export default function CompletedPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {movies.map((movie) => (
-            <MovieCard
-              key={movie.id}
-              movie={movie}
-              onToggleFavorite={handleToggleFavorite}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {movies.map((movie) => (
+              <MovieCard key={movie.id} movie={movie} onToggleFavorite={handleToggleFavorite} />
+            ))}
+          </div>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            limit={limit}
+            onPageChange={setPage}
+            onLimitChange={(l) => { setLimit(l); setPage(1); }}
+          />
+        </>
       )}
     </div>
   );
